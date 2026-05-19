@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+    <!-- 微信分享卡片信息 -->
+    <meta property="og:title" content="国王与奴隶 - 双人对战">
+    <meta property="og:description" content="一个超上头的策略卡牌游戏，快和朋友来一局！">
+    <meta name="description" content="非传递性博弈卡牌游戏，5张牌的心理对决">
+    <title>国王与奴隶 - 双人对战</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        html, body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(180deg, #0c1e2e 0%, #1a3a4a 50%, #0c1e2e 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #fff;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .game-title {
+            margin-top: 12px;
+            font-size: 1.8em;
+            font-weight: 700;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            letter-spacing: 4px;
+            background: linear-gradient(to right, #ffd700, #ffed4e, #ffd700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 0.8em;
+            color: #8ec5e8;
+            margin-bottom: 6px;
+            letter-spacing: 2px;
+        }
+
+        .rule-bar {
+            background: rgba(255,255,255,0.06);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 10px;
+            padding: 6px 12px;
+            margin: 6px 0;
+            display: flex;
+            gap: 10px;
+            font-size: 0.75em;
+            border: 1px solid rgba(255,255,255,0.1);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .rule-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .rule-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7em;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .king-icon { background: #ffd700; color: #5a4a00; }
+        .civilian-icon { background: #87CEEB; color: #0f2027; }
+        .slave-icon { background: #808080; color: #fff; }
+
+        /* 遮罩层 */
+        .screen-mask {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(12, 30, 46, 0.98);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            transition: opacity 0.3s;
+            padding: 20px;
+        }
+
+        .screen-mask.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .mask-title {
+            font-size: 1.6em;
+            margin-bottom: 16px;
+            color: #ffd700;
+            text-shadow: 0 0 15px rgba(255,215,0,0.3);
+            text-align: center;
+        }
+
+        .mask-hint {
+            font-size: 1em;
+            color: #8ec5e8;
+            margin-bottom: 24px;
+            text-align: center;
+            line-height: 1.6;
+            max-width: 90%;
+        }
+
+        .mask-player-tag {
+            font-size: 2.5em;
+            margin-bottom: 16px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            color: #1a1a2e;
+            border: none;
+            padding: 14px 36px;
+            font-size: 1.05em;
+            font-weight: 700;
+            border-radius: 28px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(255,170,0,0.3);
+            letter-spacing: 2px;
+            min-width: 200px;
+            text-align: center;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+            box-shadow: 0 2px 8px rgba(255,170,0,0.3);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border: 1.5px solid rgba(255,255,255,0.25);
+            margin-top: 10px;
+            font-size: 0.9em;
+            padding: 10px 28px;
+            min-width: 160px;
+        }
+
+        .btn-secondary:active {
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* 游戏主区域 */
+        .game-container {
+            width: 94%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+            padding-bottom: 20px;
+        }
+
+        .status-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.2);
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.08);
+            font-size: 0.85em;
+        }
+
+        .player-tag {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tag-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #444;
+            flex-shrink: 0;
+        }
+
+        .tag-dot.active {
+            background: #00ff88;
+            box-shadow: 0 0 6px #00ff88;
+        }
+
+        .round-badge {
+            background: rgba(255,215,0,0.12);
+            border: 1px solid rgba(255,215,0,0.25);
+            padding: 4px 14px;
+            border-radius: 16px;
+            font-size: 0.9em;
+            color: #ffd700;
+            font-weight: 600;
+        }
+
+        /* 对战区 */
+        .battle-arena {
+            width: 100%;
+            height: 170px;
+            background: rgba(0,0,0,0.12);
+            border-radius: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            position: relative;
+            border: 1.5px solid rgba(255,215,0,0.15);
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.15);
+        }
+
+        .vs-text {
+            font-size: 2em;
+            font-weight: 700;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255,215,0,0.3);
+        }
+
+        .card-slot {
+            width: 110px;
+            height: 155px;
+            position: relative;
+            perspective: 800px;
+        }
+
+        .card {
+            width: 100%; height: 100%;
+            position: absolute;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%; height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+            border: 2.5px solid;
+        }
+
+        .card-back {
+            background: linear-gradient(45deg, #1a1a2e, #16213e);
+            border-color: #ffd700;
+        }
+
+        .card-back::after {
+            content: "?";
+            font-size: 2.5em;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255,215,0,0.3);
+        }
+
+        .card-front {
+            transform: rotateY(180deg);
+            background: linear-gradient(135deg, #fff 0%, #f5f5f5 100%);
+        }
+
+        .card-front.king {
+            border-color: #ffd700;
+            background: linear-gradient(135deg, #fff8dc 0%, #ffd700 100%);
+        }
+
+        .card-front.civilian {
+            border-color: #87CEEB;
+            background: linear-gradient(135deg, #f0f8ff 0%, #87CEEB 100%);
+        }
+
+        .card-front.slave {
+            border-color: #696969;
+            background: linear-gradient(135deg, #e8e8e8 0%, #a9a9a9 100%);
+        }
+
+        .card-symbol { font-size: 2.6em; margin-bottom: 2px; }
+        .card-name { font-size: 1em; font-weight: 700; color: #222; }
+        .card-owner { font-size: 0.7em; color: #666; margin-top: 4px; }
+
+        /* 手牌区 */
+        .hand-section {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hand-label {
+            font-size: 0.95em;
+            font-weight: 600;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hand-label .badge {
+            background: rgba(255,255,255,0.08);
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-size: 0.75em;
+            color: #8ec5e8;
+        }
+
+        .hand-cards {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            padding: 0 4px;
+        }
+
+        .hand-card {
+            width: 78px;
+            height: 112px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+            border: 2px solid;
+            position: relative;
+        }
+
+        .hand-card:active {
+            transform: scale(0.92);
+        }
+
+        .hand-card.selected {
+            transform: translateY(-12px) scale(1.05);
+            box-shadow: 0 0 20px rgba(255,215,0,0.5);
+            border-color: #ffd700 !important;
+        }
+
+        .hand-card.disabled {
+            opacity: 0.2;
+            pointer-events: none;
+            filter: grayscale(0.9);
+        }
+
+        .hand-card.played {
+            opacity: 0;
+            transform: scale(0.8);
+            pointer-events: none;
+        }
+
+        .hand-card.king { background: linear-gradient(135deg, #fff8dc, #ffd700); border-color: #daa520; }
+        .hand-card.civilian { background: linear-gradient(135deg, #f0f8ff, #87CEEB); border-color: #4682B4; }
+        .hand-card.slave { background: linear-gradient(135deg, #e8e8e8, #a9a9a9); border-color: #555; }
+
+        .hand-card .mini-symbol { font-size: 1.6em; }
+        .hand-card .mini-name { font-size: 0.75em; font-weight: 600; color: #333; margin-top: 2px; }
+
+        /* 得分板 */
+        .score-board {
+            display: flex;
+            gap: 30px;
+            background: rgba(0,0,0,0.15);
+            padding: 10px 24px;
+            border-radius: 12px;
+            margin: 6px 0;
+        }
+
+        .score-item { text-align: center; }
+        .score-value {
+            font-size: 1.6em;
+            font-weight: 700;
+            color: #ffd700;
+        }
+        .score-label { font-size: 0.7em; color: #8ec5e8; margin-top: 2px; }
+
+        .turn-indicator {
+            font-size: 1.1em;
+            color: #ffd700;
+            margin: 6px 0;
+            font-weight: 600;
+            letter-spacing: 1px;
+            min-height: 1.4em;
+            text-align: center;
+        }
+
+        /* 结果 */
+        .result-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.88);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1500;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            padding: 20px;
+        }
+
+        .result-overlay.show { display: flex; }
+
+        .result-box {
+            background: linear-gradient(135deg, #0c1e2e, #1a3a4a);
+            padding: 28px 32px;
+            border-radius: 20px;
+            text-align: center;
+            border: 2px solid #ffd700;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+            animation: popIn 0.4s;
+            width: 100%;
+            max-width: 340px;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .result-title {
+            font-size: 1.8em;
+            margin-bottom: 12px;
+            color: #ffd700;
+            font-weight: 700;
+        }
+
+        .result-detail {
+            font-size: 1em;
+            margin-bottom: 20px;
+            color: #cde;
+            line-height: 1.6;
+        }
+
+        .history-log {
+            width: 100%;
+            max-height: 90px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.1);
+            border-radius: 8px;
+            padding: 6px;
+            font-size: 0.75em;
+        }
+
+        .history-item {
+            padding: 3px 8px;
+            margin: 2px 0;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .history-p1 { background: rgba(255,215,0,0.1); color: #ffeaa7; }
+        .history-p2 { background: rgba(135,206,235,0.1); color: #74b9ff; }
+        .history-draw { background: rgba(255,255,255,0.04); color: #ccc; }
+
+        .camp-select-area {
+            display: flex;
+            gap: 16px;
+            margin: 16px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .camp-card {
+            width: 150px;
+            padding: 14px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1.5px solid transparent;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        .camp-card:active {
+            transform: scale(0.95);
+        }
+
+        .camp-card h3 { margin-bottom: 6px; font-size: 1.1em; }
+        .camp-desc { font-size: 0.75em; color: #8ec5e8; line-height: 1.5; }
+
+        .deploy-tip {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0,0,0,0.85);
+            padding: 12px 16px;
+            font-size: 0.8em;
+            color: #8ec5e8;
+            text-align: center;
+            z-index: 3000;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: none;
+        }
+
+        .deploy-tip.show { display: block; }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,215,0,0.2); border-radius: 2px; }
+
+        @media (max-width: 380px) {
+            .game-title { font-size: 1.5em; letter-spacing: 2px; }
+            .battle-arena { height: 140px; gap: 20px; }
+            .card-slot { width: 90px; height: 130px; }
+            .hand-card { width: 68px; height: 98px; }
+            .vs-text { font-size: 1.6em; }
+            .mask-title { font-size: 1.4em; }
+        }
+    </style>
+</head>
+<body>
+    <h1 class="game-title">⚔️ 国王与奴隶 ⚔️</h1>
+    <div class="subtitle">本地双人对战</div>
+
+    <div class="rule-bar">
+        <div class="rule-item"><div class="rule-icon king-icon">王</div><span>国王 > 平民</span></div>
+        <div class="rule-item"><div class="rule-icon civilian-icon">民</div><span>平民 > 奴隶</span></div>
+        <div class="rule-item"><div class="rule-icon slave-icon">奴</div><span>奴隶 > 国王</span></div>
+    </div>
+
+    <!-- 玩家1选阵营 -->
+    <div id="maskP1Camp" class="screen-mask">
+        <div class="mask-player-tag">👤</div>
+        <div class="mask-title">玩家 1 选择阵营</div>
+        <div class="camp-select-area">
+            <div class="camp-card" onclick="selectCamp(1, 'king')">
+                <h3>👑 国王阵营</h3>
+                <div class="camp-desc">4张平民 + 1张国王<br>碾压平民，惧怕奴隶</div>
+            </div>
+            <div class="camp-card" onclick="selectCamp(1, 'slave')">
+                <h3>⛓️ 奴隶阵营</h3>
+                <div class="camp-desc">4张平民 + 1张奴隶<br>逆袭国王，被平民压制</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 玩家2选阵营 -->
+    <div id="maskP2Camp" class="screen-mask hidden">
+        <div class="mask-player-tag">👥</div>
+        <div class="mask-title">玩家 2 选择阵营</div>
+        <div class="camp-select-area" id="p2CampArea"></div>
+    </div>
+
+    <!-- 回合切换遮罩 -->
+    <div id="turnMask" class="screen-mask hidden">
+        <div class="mask-player-tag" id="turnMaskIcon">👤</div>
+        <div class="mask-title" id="turnMaskTitle">玩家 1 的回合</div>
+        <div class="mask-hint" id="turnMaskHint">请点击下方按钮确认已准备好</div>
+        <button class="btn" onclick="confirmTurn()">我准备好了</button>
+    </div>
+
+    <!-- 交换设备遮罩 -->
+    <div id="passMask" class="screen-mask hidden">
+        <div class="mask-title">🔄 请交换设备</div>
+        <div class="mask-hint">
+            当前玩家已出牌<br>
+            请把设备交给另一位玩家
+        </div>
+        <button class="btn" onclick="nextPlayerTurn()">我是另一位玩家</button>
+    </div>
+
+    <!-- 揭晓遮罩 -->
+    <div id="revealMask" class="screen-mask hidden">
+        <div class="mask-title">🎭 揭晓时刻</div>
+        <div class="mask-hint">双方都已出牌，准备揭晓结果！</div>
+        <button class="btn" onclick="revealCards()">翻开卡牌</button>
+    </div>
+
+    <!-- 游戏主区域 -->
+    <div id="gameArea" class="game-container hidden">
+        <div class="status-bar">
+            <div class="player-tag">
+                <div class="tag-dot" id="dotP1"></div>
+                <span>👤 P1·<span id="campNameP1">?</span></span>
+            </div>
+            <div class="round-badge">第 <span id="roundNum">1</span>/5 轮</div>
+            <div class="player-tag">
+                <span><span id="campNameP2">?</span>·P2 👥</span>
+                <div class="tag-dot" id="dotP2"></div>
+            </div>
+        </div>
+
+        <div class="score-board">
+            <div class="score-item">
+                <div class="score-value" id="scoreP1">0</div>
+                <div class="score-label">玩家1</div>
+            </div>
+            <div class="score-item">
+                <div class="score-value" id="scoreP2">0</div>
+                <div class="score-label">玩家2</div>
+            </div>
+        </div>
+
+        <div class="turn-indicator" id="turnIndicator">等待游戏开始...</div>
+
+        <div class="battle-arena" id="battleArena">
+            <div class="card-slot">
+                <div class="card" id="cardP1">
+                    <div class="card-face card-back"></div>
+                    <div class="card-face card-front" id="frontP1">
+                        <div class="card-symbol" id="symP1">?</div>
+                        <div class="card-name" id="nameP1">?</div>
+                        <div class="card-owner" id="ownerP1">玩家1</div>
+                    </div>
+                </div>
+            </div>
+            <div class="vs-text">VS</div>
+            <div class="card-slot">
+                <div class="card" id="cardP2">
+                    <div class="card-face card-back"></div>
+                    <div class="card-face card-front" id="frontP2">
+                        <div class="card-symbol" id="symP2">?</div>
+                        <div class="card-name" id="nameP2">?</div>
+                        <div class="card-owner" id="ownerP2">玩家2</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hand-section" id="handSection">
+            <div class="hand-label">
+                <span id="currentPlayerLabel">?</span>
+                <span class="badge">剩余 <span id="handCount">5</span> 张</span>
+            </div>
+            <div class="hand-cards" id="handCards"></div>
+        </div>
+
+        <div class="history-log" id="historyLog">
+            <div style="text-align:center; color:#888; padding:4px;">对战记录...</div>
+        </div>
+    </div>
+
+    <!-- 最终结果 -->
+    <div class="result-overlay" id="finalResult">
+        <div class="result-box">
+            <div class="result-title" id="resultTitle">🏆 游戏结束</div>
+            <div class="result-detail" id="resultDetail"></div>
+            <button class="btn" onclick="resetGame()">再来一局</button>
+            <button class="btn btn-secondary" onclick="location.reload()">重新选阵营</button>
+        </div>
+    </div>
+
+    <script>
+        const CARD_TYPES = {
+            KING: { name: '国王', symbol: '👑', class: 'king', beats: 'CIVILIAN', loses: 'SLAVE' },
+            CIVILIAN: { name: '平民', symbol: '🧑', class: 'civilian', beats: 'SLAVE', loses: 'KING' },
+            SLAVE: { name: '奴隶', symbol: '⛓️', class: 'slave', beats: 'KING', loses: 'CIVILIAN' }
+        };
+
+        const CAMPS = {
+            king: { name: '国王', cards: ['CIVILIAN','CIVILIAN','CIVILIAN','CIVILIAN','KING'] },
+            slave: { name: '奴隶', cards: ['CIVILIAN','CIVILIAN','CIVILIAN','CIVILIAN','SLAVE'] }
+        };
+
+        let game = {
+            p1Camp: null, p2Camp: null,
+            p1Hand: [], p2Hand: [],
+            p1Score: 0, p2Score: 0,
+            round: 1, currentPlayer: 1,
+            selectedCard: null,
+            p1Played: null, p2Played: null,
+            phase: 'camp',
+            history: []
+        };
+
+        function selectCamp(player, camp) {
+            if (player === 1) {
+                game.p1Camp = camp;
+                const other = camp === 'king' ? 'slave' : 'king';
+                const otherCamp = CAMPS[other];
+                document.getElementById('p2CampArea').innerHTML = `
+                    <div class="camp-card" onclick="selectCamp(2, '${other}')">
+                        <h3>${other === 'king' ? '👑' : '⛓️'} ${otherCamp.name}阵营</h3>
+                        <div class="camp-desc">${other === 'king' ? '4张平民 + 1张国王' : '4张平民 + 1张奴隶'}<br>点击选择此阵营</div>
+                    </div>
+                `;
+                document.getElementById('maskP1Camp').classList.add('hidden');
+                document.getElementById('maskP2Camp').classList.remove('hidden');
+            } else {
+                game.p2Camp = camp;
+                document.getElementById('maskP2Camp').classList.add('hidden');
+                startGame();
+            }
+        }
+
+        function startGame() {
+            game.p1Hand = [...CAMPS[game.p1Camp].cards];
+            game.p2Hand = [...CAMPS[game.p2Camp].cards];
+            document.getElementById('campNameP1').textContent = CAMPS[game.p1Camp].name;
+            document.getElementById('campNameP2').textContent = CAMPS[game.p2Camp].name;
+            document.getElementById('gameArea').classList.remove('hidden');
+            showTurnMask(1);
+        }
+
+        function showTurnMask(player) {
+            game.currentPlayer = player;
+            game.phase = 'play';
+            const icon = player === 1 ? '👤' : '👥';
+            const title = `玩家 ${player} 的回合`;
+            const hint = player === 1 
+                ? '请玩家1拿好设备，选择一张手牌出牌<br>（玩家2请勿偷看）'
+                : '请把设备交给玩家2<br>玩家1已出牌，现在轮到玩家2';
+            document.getElementById('turnMaskIcon').textContent = icon;
+            document.getElementById('turnMaskTitle').textContent = title;
+            document.getElementById('turnMaskHint').innerHTML = hint;
+            document.getElementById('turnMask').classList.remove('hidden');
+        }
+
+        function confirmTurn() {
+            document.getElementById('turnMask').classList.add('hidden');
+            renderHand();
+            updateTurnUI();
+        }
+
+        function updateTurnUI() {
+            const isP1 = game.currentPlayer === 1;
+            document.getElementById('turnIndicator').textContent = isP1 ? '👤 玩家1 请出牌' : '👥 玩家2 请出牌';
+            document.getElementById('currentPlayerLabel').textContent = isP1 ? '👤 玩家1 的手牌' : '👥 玩家2 的手牌';
+            document.getElementById('dotP1').classList.toggle('active', isP1);
+            document.getElementById('dotP2').classList.toggle('active', !isP1);
+        }
+
+        function renderHand() {
+            const container = document.getElementById('handCards');
+            container.innerHTML = '';
+            const hand = game.currentPlayer === 1 ? game.p1Hand : game.p2Hand;
+            document.getElementById('handCount').textContent = hand.length;
+
+            hand.forEach((type, index) => {
+                const card = CARD_TYPES[type];
+                const el = document.createElement('div');
+                el.className = `hand-card ${card.class}`;
+                el.innerHTML = `<div class="mini-symbol">${card.symbol}</div><div class="mini-name">${card.name}</div>`;
+                el.onclick = () => selectCard(index);
+                container.appendChild(el);
+            });
+        }
+
+        function selectCard(index) {
+            if (game.phase !== 'play') return;
+            const cards = document.querySelectorAll('#handCards .hand-card');
+            cards.forEach((c, i) => {
+                if (i === index) c.classList.toggle('selected');
+                else c.classList.remove('selected');
+            });
+            if (game.selectedCard === index) {
+                confirmPlay(index);
+            } else {
+                game.selectedCard = index;
+            }
+        }
+
+        function confirmPlay(index) {
+            game.selectedCard = null;
+            const hand = game.currentPlayer === 1 ? game.p1Hand : game.p2Hand;
+            const cardType = hand[index];
+
+            if (game.currentPlayer === 1) {
+                game.p1Played = cardType;
+                game.p1Hand.splice(index, 1);
+                showCardOnArena('P1', cardType, '玩家1');
+                document.getElementById('passMask').classList.remove('hidden');
+            } else {
+                game.p2Played = cardType;
+                game.p2Hand.splice(index, 1);
+                showCardOnArena('P2', cardType, '玩家2');
+                document.getElementById('revealMask').classList.remove('hidden');
+            }
+            document.getElementById('handCards').innerHTML = '';
+            document.getElementById('handCount').textContent = '?';
+            document.getElementById('turnIndicator').textContent = '已出牌，等待对方...';
+        }
+
+        function showCardOnArena(side, type, owner) {
+            const card = CARD_TYPES[type];
+            document.getElementById('sym' + side).textContent = card.symbol;
+            document.getElementById('name' + side).textContent = card.name;
+            document.getElementById('owner' + side).textContent = owner;
+            document.getElementById('front' + side).className = `card-face card-front ${card.class}`;
+        }
+
+        function nextPlayerTurn() {
+            document.getElementById('passMask').classList.add('hidden');
+            showTurnMask(2);
+        }
+
+        function revealCards() {
+            document.getElementById('revealMask').classList.add('hidden');
+            document.getElementById('cardP1').classList.add('flipped');
+            document.getElementById('cardP2').classList.add('flipped');
+            setTimeout(() => resolveRound(), 700);
+        }
+
+        function resolveRound() {
+            const p1Card = CARD_TYPES[game.p1Played];
+            const p2Card = CARD_TYPES[game.p2Played];
+            let result, resultText, cssClass;
+
+            if (p1Card.beats === game.p2Played) {
+                result = 'p1'; resultText = '👤 玩家1 获胜！'; cssClass = 'history-p1'; game.p1Score++;
+            } else if (p2Card.beats === game.p1Played) {
+                result = 'p2'; resultText = '👥 玩家2 获胜！'; cssClass = 'history-p2'; game.p2Score++;
+            } else {
+                result = 'draw'; resultText = '🤝 平局！'; cssClass = 'history-draw';
+            }
+
+            const log = document.getElementById('historyLog');
+            if (game.history.length === 0) log.innerHTML = '';
+            const item = document.createElement('div');
+            item.className = `history-item ${cssClass}`;
+            item.innerHTML = `<span>第${game.round}轮: ${p1Card.symbol} vs ${p2Card.symbol}</span><span>${resultText}</span>`;
+            log.insertBefore(item, log.firstChild);
+            game.history.push({ round: game.round, result });
+
+            updateScore();
+            document.getElementById('turnIndicator').innerHTML = `<span style="color:${result==='p1'?'#ffd700':result==='p2'?'#74b9ff':'#fff'}">${resultText}</span>`;
+
+            if (game.round >= 5 || (game.p1Hand.length === 0 && game.p2Hand.length === 0)) {
+                setTimeout(() => showFinalResult(), 1800);
+            } else {
+                game.round++;
+                setTimeout(() => nextRound(), 1800);
+            }
+        }
+
+        function updateScore() {
+            document.getElementById('scoreP1').textContent = game.p1Score;
+            document.getElementById('scoreP2').textContent = game.p2Score;
+            document.getElementById('roundNum').textContent = game.round;
+        }
+
+        function nextRound() {
+            document.getElementById('cardP1').classList.remove('flipped');
+            document.getElementById('cardP2').classList.remove('flipped');
+            game.p1Played = null; game.p2Played = null;
+            document.getElementById('turnIndicator').textContent = '准备下一轮...';
+            updateScore();
+            showTurnMask(1);
+        }
+
+        function showFinalResult() {
+            let title, detail;
+            if (game.p1Score > game.p2Score) {
+                title = '🎉 玩家1 获胜！';
+                detail = `最终比分 ${game.p1Score} : ${game.p2Score}<br>玩家1 运用策略击败了玩家2！`;
+            } else if (game.p1Score < game.p2Score) {
+                title = '🎉 玩家2 获胜！';
+                detail = `最终比分 ${game.p1Score} : ${game.p2Score}<br>玩家2 运用策略击败了玩家1！`;
+            } else {
+                title = '🤝 平局！';
+                detail = `最终比分 ${game.p1Score} : ${game.p2Score}<br>旗鼓相当的对手！`;
+            }
+            document.getElementById('resultTitle').innerHTML = title;
+            document.getElementById('resultDetail').innerHTML = detail;
+            document.getElementById('finalResult').classList.add('show');
+        }
+
+        function resetGame() {
+            game = {
+                p1Camp: game.p1Camp, p2Camp: game.p2Camp,
+                p1Hand: [...CAMPS[game.p1Camp].cards],
+                p2Hand: [...CAMPS[game.p2Camp].cards],
+                p1Score: 0, p2Score: 0,
+                round: 1, currentPlayer: 1,
+                selectedCard: null, p1Played: null, p2Played: null,
+                phase: 'play', history: []
+            };
+            document.getElementById('finalResult').classList.remove('show');
+            document.getElementById('cardP1').classList.remove('flipped');
+            document.getElementById('cardP2').classList.remove('flipped');
+            document.getElementById('historyLog').innerHTML = '<div style="text-align:center; color:#888; padding:4px;">对战记录...</div>';
+            updateScore();
+            showTurnMask(1);
+        }
+    </script>
+</body>
+</html>
